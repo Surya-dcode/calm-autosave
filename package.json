@@ -1,0 +1,27 @@
+{
+  "name": "calm-autosave",
+  "version": "0.1.0",
+  "description": "Browser autosave for drawing and typing apps: saves between gestures, never loops, re-encodes only changed pages. No dependencies, no build step.",
+  "license": "MIT",
+  "author": "Surya Doddipatla",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./scheduler": "./src/scheduler.js",
+    "./encoder": "./src/encoder.js",
+    "./lifecycle": "./src/lifecycle.js",
+    "./fetch-saver": "./src/fetch-saver.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "bench": "node bench/run.mjs --out bench/RESULTS.md",
+    "demo": "node demo/serve.mjs"
+  }
+}

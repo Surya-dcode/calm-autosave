@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>calm-autosave demo</title>
+  <meta name="description" content="A drawing board with many pages that autosaves between strokes. Switch to a plain 2 s debounce to compare.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%232e9b62'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>calm-autosave <span>demo</span></h1>
+    <div class="mode" role="group" aria-label="Autosave mode">
+      <button type="button" data-mode="calm" aria-pressed="true">Calm scheduler</button>
+      <button type="button" data-mode="naive" aria-pressed="false">Naive 2 s debounce</button>
+    </div>
+    <output id="pill" class="pill" data-status="saved" aria-live="polite">Saved</output>
+  </header>
+
+  <div id="draft-banner" class="banner" hidden>
+    <span id="draft-text"></span>
+    <button type="button" id="draft-restore">Restore</button>
+    <button type="button" id="draft-discard">Discard</button>
+  </div>
+
+  <main class="layout">
+    <nav class="pages" aria-label="Pages">
+      <div class="pages-head">
+        <h2>Pages</h2>
+        <button type="button" id="add-page" class="small">Add</button>
+      </div>
+      <ol id="page-list"></ol>
+    </nav>
+
+    <section class="board">
+      <div class="toolbar">
+        <button type="button" id="auto" aria-pressed="false">Auto-draw</button>
+        <button type="button" id="hide">Simulate hidden tab</button>
+        <button type="button" id="save-now">Save now</button>
+        <span id="page-label" class="muted"></span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="canvas" aria-label="Drawing canvas"></canvas>
+        <div id="loading" class="loading">Building the document...</div>
+      </div>
+      <p class="hint">Draw with the mouse, a pen or a finger. Each stroke is one edit.</p>
+    </section>
+
+    <aside class="panel">
+      <section>
+        <h2>Last save</h2>
+        <dl class="stats">
+          <dt>Started because</dt><dd id="s-reason">-</dd>
+          <dt>Encode time</dt><dd id="s-encode">-</dd>
+          <dt>Pages encoded</dt><dd id="s-pages">-</dd>
+          <dt>Body</dt><dd id="s-bytes">-</dd>
+          <dt>Saves so far</dt><dd id="s-count">0</dd>
+        </dl>
+      </section>
+      <section>
+        <h2>While drawing</h2>
+        <dl class="stats">
+          <dt>Longest blocking task</dt><dd id="j-max">-</dd>
+          <dt>Tasks over 50 ms</dt><dd id="j-count">0</dd>
+          <dt>Saves started mid-stroke</dt><dd id="j-mid">0</dd>
+        </dl>
+        <button type="button" id="reset-stats" class="small">Reset</button>
+      </section>
+      <section>
+        <h2>Server</h2>
+        <label class="row">Latency <input type="range" id="latency" min="50" max="3000" step="50"> <span id="latency-out"></span></label>
+        <label class="check"><input type="checkbox" id="failing"> Answer 503</label>
+        <label class="check"><input type="checkbox" id="offline"> Offline</label>
+        <p class="muted" id="server-state">Nothing stored yet</p>
+      </section>
+      <section>
+        <h2>Settings</h2>
+        <label class="row">Document
+          <select id="size">
+            <option value="20">20 pages</option>
+            <option value="100">100 pages</option>
+            <option value="200">200 pages</option>
+          </select>
+        </label>
+        <p class="muted" id="doc-size"></p>
+        <label class="row calm-only">Idle wait (s) <input type="number" id="idle" min="1" max="60" step="1"></label>
+        <label class="row calm-only">Max unsaved (s) <input type="number" id="cap" min="5" max="600" step="5"></label>
+      </section>
+    </aside>
+  </main>
+
+  <section class="timeline-wrap" aria-label="Timeline">
+    <div class="timeline-head">
+      <h2>Last 60 seconds</h2>
+      <span class="legend"><i class="k-stroke"></i>stroke <i class="k-edit"></i>edit <i class="k-saving"></i>saving <i class="k-ok"></i>saved <i class="k-bad"></i>failed, or a task over 50 ms mid-stroke</span>
+    </div>
+    <canvas id="timeline"></canvas>
+    <ol id="log" class="log"></ol>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
