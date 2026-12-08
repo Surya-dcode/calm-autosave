@@ -1,11 +1,14 @@
 # calm-autosave
 
-A small browser autosave library for apps where people draw or type without
-stopping: whiteboards, sketchbooks, note apps with many pages. It saves after
-a real pause, never in the middle of a pen stroke, still saves people who
-never pause, does not save documents nobody touched, and re-encodes only the
-pages that changed. Plain ES modules with no dependencies and no build step,
-plus a demo page that runs it next to a plain 2 s debounce.
+A plain debounce autosave can start a save in the middle of a pen stroke,
+keep saving a document nobody touched, and re-encode the whole document
+every time. calm-autosave is a small browser library for apps where people
+draw or type without stopping: whiteboards, sketchbooks, note apps with many
+pages. It saves after a real pause and never in the middle of a pen stroke,
+still saves people who never pause, leaves untouched documents alone, and
+re-encodes only the pages that changed. It is plain ES modules with no
+dependencies and no build step, and a demo page runs it next to a plain
+2 s debounce.
 
 ![The demo in calm mode: strokes, edits and saves on a 60 second timeline](docs/demo-calm.png)
 
@@ -13,7 +16,7 @@ plus a demo page that runs it next to a plain 2 s debounce.
 
 The usual autosave is a debounce: wait until the document has not changed
 for 2 seconds, then `JSON.stringify` it and send it. In a drawing or typing
-app that goes wrong in five ordinary ways.
+app, that approach goes wrong in five ordinary ways.
 
 **It saves at the worst moment.** People pause between strokes and between
 words. When a pause runs just past 2 seconds, the debounce fires, the save
@@ -44,21 +47,21 @@ tight loop.
 
 ## The design
 
-Four small modules in `src/`. The scheduler decides when to save, the
-encoder builds the body, the fetch saver sends it, and the lifecycle hooks
-connect the scheduler to the page.
+The library is four small modules in `src/`. The scheduler decides when to
+save, the encoder builds the body, the fetch saver sends it, and the
+lifecycle hooks connect the scheduler to the page.
 
 1. **Wait for a real pause, and never interrupt a gesture.** The app tells
    the scheduler when a gesture (a stroke, a drag) starts and ends. A save
    starts after `idleMs` (5 s) with no edits and no gestures. A gesture that
-   is in progress holds every scheduled save back until it ends. So that
-   someone who never pauses for 5 seconds still gets saved, there is a cap:
-   once the oldest unsaved edit is `maxUnsavedMs` (60 s) old, the save runs
-   as soon as the current stroke ends, in the gap before the next one.
+   is in progress holds every scheduled save back until it ends. A cap
+   makes sure someone who never pauses for 5 seconds still gets saved: once
+   the oldest unsaved edit is `maxUnsavedMs` (60 s) old, the save runs as
+   soon as the current stroke ends, in the gap before the next one.
 
 2. **Only user edits make the document dirty.** The app calls `edit()` for
    each change a person makes, and the scheduler counts them as a revision
-   number. A save records which revision it sent, and on success that
+   number. Each save records which revision it sent, and on success that
    revision becomes `savedRevision`. The document is dirty while
    `revision > savedRevision`. Nothing a save does can raise `revision`, so
    writing a saved-at stamp into the document cannot schedule another save,
@@ -100,8 +103,8 @@ connect the scheduler to the page.
 
 ## Quick start
 
-Requires a current browser. Node 20 or later runs the tests, the benchmark
-and the demo's file server.
+You need a current browser, plus Node 20 or later to run the tests, the
+benchmark and the demo's file server.
 
 ```sh
 git clone https://github.com/Surya-dcode/calm-autosave.git
@@ -112,15 +115,14 @@ node demo/serve.mjs          # http://127.0.0.1:8000/demo/
 Draw on the canvas, or press Auto-draw. Switch between "Calm scheduler" and
 "Naive 2 s debounce" at the top and watch the timeline: strokes, edits,
 saves, and main-thread tasks over 50 ms that landed inside a stroke (Chrome
-reports these through the Long Tasks API). The server is a fake inside the
-page with adjustable latency, a "503" switch and an "Offline" switch. URL
-parameters set the starting state, for example
+reports these through the Long Tasks API). The server is a fake that runs
+inside the page, with adjustable latency, a "503" switch and an "Offline"
+switch. URL parameters set the starting state, for example
 `?mode=naive&pages=200&cap=15&auto=1`.
 
 "Simulate hidden tab" runs the same flush the real `visibilitychange`
 handler runs. With the 100-page document the body is about 9 MB, so the log
-shows it going as a normal request and the draft being written to
-IndexedDB. Close the tab while a slow save is running and reopen it to see
+shows it sent as a normal request and the draft written to IndexedDB. Close the tab while a slow save is running and reopen it to see
 the draft offered back.
 
 ### Using the library
@@ -167,8 +169,8 @@ saveButton.addEventListener("click", () => saver.flush({ reason: "manual" }));
 ```
 
 Commit the edit before calling `gestureEnd()`. If the cap is due, the save
-starts inside `gestureEnd()`, and it should include the stroke that just
-finished.
+starts inside `gestureEnd()`, and you want that save to include the stroke
+that just finished.
 
 `createAutosave(options)`:
 
@@ -204,10 +206,11 @@ All numbers come from code in this repo, on made-up seeded data.
 
 ### Encoding
 
-A 200-page whiteboard document, 60 strokes per page and 120 points per
-stroke: 18.9 MB of JSON. Node 20.19.5 on an Apple M4 with 10 cores. Other
-work was running at the time (1-minute load average 7.6), and the times
-move with machine and load. Medians:
+The test document is a 200-page whiteboard with 60 strokes per page and 120
+points per stroke, which comes to 18.9 MB of JSON. It ran on Node 20.19.5 on
+an Apple M4 with 10 cores. Other work was running at the time (1-minute
+load average 7.6), and the times vary with machine and load. The table
+shows medians:
 
 | What | Time |
 | --- | ---: |
@@ -227,9 +230,9 @@ to fill the cache.
 ### A scripted session
 
 `bench/run.mjs` also replays one scripted session on a fake clock against
-three setups. The script: 3 minutes of strokes (0.3 to 1.5 s each, pauses
-of 0.25 to 3 s), an 8 s pause, 1 more minute of strokes, then 10 minutes
-with no input, 103 strokes in all. Every save takes 300 ms and then writes
+three setups. The script has 3 minutes of strokes (0.3 to 1.5 s each,
+pauses of 0.25 to 3 s), an 8 s pause, 1 more minute of strokes, then 10
+minutes with no input, for 103 strokes in all. Every save takes 300 ms and then writes
 a `savedAt` stamp into the document. A save is counted as overlapping a
 stroke when its encode time (248 ms for the full stringify, 1.85 ms for
 the incremental encoder, from the table above) runs into one.
@@ -250,17 +253,17 @@ matters mostly when the browser or the machine crashes.
 
 ### The demo in headless Chrome
 
-Chrome 158, headless, on the same machine: the 100-page document (9.4 MB),
-45 seconds of auto-draw (21 strokes), and the cap lowered to 15 s so it
-shows up in a short run (`?auto=1&cap=15`).
+This run used headless Chrome 158 on the same machine, with the 100-page
+document (9.4 MB), 45 seconds of auto-draw (21 strokes), and the cap
+lowered to 15 s so it shows up in a short run (`?auto=1&cap=15`).
 
 | Mode | Saves | Started mid-stroke | Encode per save | Tasks over 50 ms inside a stroke |
 | --- | ---: | ---: | --- | ---: |
 | Naive 2 s debounce | 10 | 5 | `JSON.stringify`, up to 102 ms | 2 (longest 102 ms) |
 | Calm scheduler | 2 | 0 | 1 of 100 pages, 3.4 and 4.9 ms | 0 |
 
-The first screenshot at the top is the calm run. This is the debounce run;
-the red marks in the bottom lane are the long tasks.
+The screenshot at the top of this page is the calm run. The one below is
+the debounce run, and the red marks in its bottom lane are the long tasks.
 
 ![The demo in debounce mode: saves landing inside strokes and long tasks](docs/demo-naive.png)
 
@@ -270,8 +273,8 @@ the red marks in the bottom lane are the long tasks.
 node --test tests/*.test.js     # Node 20 or later, no packages
 ```
 
-45 tests. The scheduler tests drive a fake clock that can also fire
-timers late (rounded up to the next whole minute, like a throttled tab) or
+There are 45 tests. The scheduler tests drive a fake clock that can also
+fire timers late (rounded up to the next whole minute, like a throttled tab) or
 early, or skip time without running any timer (a sleeping laptop). They
 cover:
 
